@@ -8,14 +8,29 @@
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
   :root { --bg:#14161c; --fg:#f2f2f2; --btn:rgba(255,255,255,.18); }
-  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:'Press Start 2P',monospace; overflow:hidden; touch-action:none; }
-  #wrap { position:relative; width:100vw; height:100vh; display:flex; align-items:center; justify-content:center; }
-  canvas { width:min(100vw, 200vh); aspect-ratio:2/1; background:#000; display:block; }
-  #touch { position:absolute; left:0; right:0; bottom:0; display:none; justify-content:space-between; padding:16px; pointer-events:none; }
-  .grp { display:flex; gap:14px; }
-  .tb { pointer-events:auto; width:76px; height:76px; border-radius:50%; background:var(--btn); border:2px solid rgba(255,255,255,.45);
-        color:#fff; font-size:26px; display:flex; align-items:center; justify-content:center; user-select:none; -webkit-user-select:none; }
-  @media (pointer:coarse) { #touch { display:flex; } }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:'Press Start 2P',monospace; overflow:hidden;
+              touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+  #wrap { position:relative; width:100vw; height:100vh; height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  canvas { width:min(100vw, 200vh); width:min(100vw, 200dvh); aspect-ratio:2/1; background:#000; display:block; }
+  #touch { display:none; width:100%; box-sizing:border-box; justify-content:space-between; align-items:center; padding:20px max(20px, env(safe-area-inset-left)); }
+  .grp { display:flex; gap:16px; }
+  .tb { width:84px; height:84px; border-radius:50%; background:rgba(255,255,255,.16); border:3px solid rgba(255,255,255,.5);
+        color:#fff; font-size:30px; display:flex; align-items:center; justify-content:center; touch-action:none; }
+  .tb.on { background:rgba(255,210,63,.55); border-color:#ffd23f; }
+  .tb.jump { width:100px; height:100px; font-size:20px; background:rgba(255,80,90,.35); border-color:rgba(255,140,150,.8); }
+  body.touch #touch { display:flex; }
+  /* Handy quer: Knöpfe über dem Spiel */
+  @media (orientation:landscape) {
+    body.touch #touch { position:absolute; left:0; right:0; bottom:0; padding:12px max(18px, env(safe-area-inset-left)); pointer-events:none; }
+    body.touch .tb { pointer-events:auto; width:72px; height:72px; opacity:.85; }
+    body.touch .tb.jump { width:84px; height:84px; }
+  }
+  /* Handy hoch: Spiel oben, Knöpfe darunter */
+  @media (orientation:portrait) {
+    body.touch #wrap { justify-content:center; gap:24px; }
+    body.touch #hint { display:block; }
+  }
+  #hint { display:none; font-size:10px; opacity:.6; text-align:center; padding:0 16px; line-height:1.6; }
 </style>
 </head>
 <body>
@@ -23,10 +38,17 @@
   <canvas id="c" width="960" height="480"></canvas>
   <div id="touch">
     <div class="grp"><div class="tb" data-k="l">◀</div><div class="tb" data-k="r">▶</div></div>
-    <div class="grp"><div class="tb" data-k="j">⤒</div></div>
+    <div class="grp"><div class="tb jump" data-k="j">HOCH</div></div>
   </div>
+  <div id="hint">Tipp: Handy quer halten = größeres Bild</div>
 </div>
 <script>
+// Touch-Geräte erkennen und Knöpfe zeigen
+(function () {
+  const isTouch = () => 'ontouchstart' in window || navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches;
+  if (isTouch()) document.body.classList.add('touch');
+  window.addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
+})();
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const T = 32, ROWS = 15, VW = 960, VH = 480;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -227,10 +249,12 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { const k = KMAP[e.code]; if (k) keys[k] = false; });
 document.querySelectorAll('.tb').forEach(b => {
   const k = b.dataset.k;
-  const on = e => { e.preventDefault(); if (k === 'j' && !keys.j) jumpEdge = true; keys[k] = true; startEdge = true; };
-  const off = e => { e.preventDefault(); keys[k] = false; };
-  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off);
-  b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
+  const on = e => { e.preventDefault(); if (k === 'j' && !keys.j) jumpEdge = true; keys[k] = true; startEdge = true; b.classList.add('on'); };
+  const off = e => { e.preventDefault(); keys[k] = false; b.classList.remove('on'); };
+  b.addEventListener('touchstart', on, { passive: false }); b.addEventListener('touchend', off, { passive: false });
+  b.addEventListener('touchcancel', off, { passive: false });
+  b.addEventListener('mousedown', on); b.addEventListener('mouseup', off); b.addEventListener('mouseleave', off);
+  b.addEventListener('contextmenu', e => e.preventDefault());
 });
 cv.addEventListener('pointerdown', () => { startEdge = true; });
 
